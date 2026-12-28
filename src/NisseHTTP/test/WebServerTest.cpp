@@ -1,7 +1,7 @@
 #include "gtest/gtest.h"
 
 #include "Server.h"
-#include "ClientHttp.h"
+#include "ClientHTTP.h"
 
 
 using WebServerRunner = ThorsAnvil::Nisse::Server::UnitTest::ServerRunner<ThorsAnvil::Nisse::HTTP::UnitTest::WebServer>;

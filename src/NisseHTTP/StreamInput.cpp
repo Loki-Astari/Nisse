@@ -10,13 +10,13 @@ NISSE_HEADER_ONLY_INCLUDE
 StreamBufInput::~StreamBufInput()
 {
     // ThorsLogLowLevel("ThorsAnvil::Nisse::HTTP::StreamBufInput", "~StreamBufInput", "Complete");
-    setg(&chunkBuffer[0], &chunkBuffer[0], &chunkBuffer[0]);
+    setg(chunkBuffer.data(), chunkBuffer.data(), chunkBuffer.data());
     while (underflow() != traits::eof()) {
         // Keep calling unerflow until we have read all the data from the stream.
         // Note underflow expects the buffer to be empty.
         // So lets make sure that holds before calling (don't want to break assumptions)
         // Also after all this is done we want the avail() to be zero.
-        setg(&chunkBuffer[0], &chunkBuffer[0], &chunkBuffer[0]);
+        setg(chunkBuffer.data(), chunkBuffer.data(), chunkBuffer.data());
     }
 }
 
@@ -121,7 +121,7 @@ std::string_view StreamBufInput::preloadStreamIntoBuffer(bool forceNextChunk)
     }
     // Buffer now large enough to hold the next chunk.
 
-    end = &chunkBuffer[0] + used;
+    end = chunkBuffer.data() + used;
     while (remaining != 0)
     {
         std::streamsize extra = buffer->sgetn(end, remaining);
@@ -131,7 +131,7 @@ std::string_view StreamBufInput::preloadStreamIntoBuffer(bool forceNextChunk)
         remaining -= extra;
         end += extra;
     }
-    setg(&chunkBuffer[0], &chunkBuffer[0] + (cur - beg), end);
+    setg(chunkBuffer.data(), chunkBuffer.data() + (cur - beg), end);
     return std::string_view{gptr(), egptr()};
 }
 
@@ -147,7 +147,7 @@ StreamBufInput::int_type StreamBufInput::underflow()
     }
 
     std::streamsize get = std::min(remaining, static_cast<std::streamsize>(chunkBuffer.size()));
-    std::streamsize got = buffer->sgetn(&chunkBuffer[0], get);
+    std::streamsize got = buffer->sgetn(chunkBuffer.data(), get);
     //ThorsLogLowLevel("ThorsAnvil::Nisse::HTTP::StreamBufInput", "underflow", "Reading: ", get, " Received: ", got, " Remaining: ", remaining);
     if (got == 0) {
         //ThorsLogLowLevel("ThorsAnvil::Nisse::HTTP::StreamBufInput", "underflow", "Failed to read");
@@ -155,7 +155,7 @@ StreamBufInput::int_type StreamBufInput::underflow()
     }
     remaining -= got;
     processed += (egptr() - eback());
-    setg(&chunkBuffer[0], &chunkBuffer[0], &chunkBuffer[0] + got);
+    setg(chunkBuffer.data(), chunkBuffer.data(), chunkBuffer.data() + got);
     return chunkBuffer[0];
 }
 
@@ -170,7 +170,7 @@ std::streamsize StreamBufInput::xsgetn(char_type* s, std::streamsize count)
     if (get == avail)
     {
         processed += (egptr() - eback());
-        setg(&chunkBuffer[0], &chunkBuffer[0], &chunkBuffer[0]);
+        setg(chunkBuffer.data(), chunkBuffer.data(), chunkBuffer.data());
     }
     else {
         gbump(get);
@@ -257,7 +257,7 @@ StreamBufInput::pos_type StreamBufInput::seekoff(StreamBufInput::off_type off, s
     // Position beyond what is in the current buffer.
     gbump(avail);
     processed += (egptr() - eback());
-    setg(&chunkBuffer[0], &chunkBuffer[0], &chunkBuffer[0]);
+    setg(chunkBuffer.data(), chunkBuffer.data(), chunkBuffer.data());
     count -= avail;
 
     while (count != 0)

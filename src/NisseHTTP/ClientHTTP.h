@@ -186,4 +186,8 @@ class ClientHTTP: public ClientHTTPBase
 
 }
 
+#if defined(NISSE_HEADER_ONLY) && NISSE_HEADER_ONLY == 1
+#include "ClientHTTP.source"
+#endif
+
 #endif

@@ -577,7 +577,7 @@ PACKAGE_STRING='Nisse 0.1'
 PACKAGE_BUGREPORT='Loki.Astari+Nisse@gmail.com'
 PACKAGE_URL=''
 
-ac_unique_file="src/NisseServer/NisseServer.cpp"
+ac_unique_file="src/NisseServer/Server.cpp"
 # Factoring default headers for most tests.
 ac_includes_default="\
 #include <stddef.h>
@@ -3765,7 +3765,7 @@ fi
 
 
 
-    if test "src/NisseServer/NisseServer.cpp" != ""
+    if test "src/NisseServer/Server.cpp" != ""
 then :
 
 

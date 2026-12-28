@@ -141,6 +141,7 @@ ClientHTTPBase::ClientHTTPBase(std::iostream& stream, Version version, std::func
     , closed(false)
 {}
 
+NISSE_HEADER_ONLY_INCLUDE
 ClientHTTPBase::ClientHTTPBase(ClientHTTPBase&& move) noexcept
     : streamPtr{std::exchange(move.streamPtr, nullptr)}
     , version{move.version}
@@ -150,12 +151,14 @@ ClientHTTPBase::ClientHTTPBase(ClientHTTPBase&& move) noexcept
     , closed(move.closed)
 {}
 
+NISSE_HEADER_ONLY_INCLUDE
 ClientHTTPBase& ClientHTTPBase::operator=(ClientHTTPBase&& move) noexcept
 {
     swap(move);
     return *this;
 }
 
+NISSE_HEADER_ONLY_INCLUDE
 void ClientHTTPBase::swap(ClientHTTPBase& other) noexcept
 {
     using std::swap;
@@ -234,24 +237,28 @@ void ClientHTTPBase::processResp(std::function<void(ClientHTTPResponse const&)>&
     }
 }
 
+NISSE_HEADER_ONLY_INCLUDE
 ClientHTTP::ClientHTTP(Init, ThorsAnvil::ThorsSocket::SocketInit const& info, Version version)
     : ClientHTTPBase{stream, version, [&](){stream.close();}, [&](){return hostname();}, [&](){return resetStream();}}
     , init{info}
     , stream{init}
 {}
 
+NISSE_HEADER_ONLY_INCLUDE
 ClientHTTP::ClientHTTP(ClientHTTP&& move) noexcept
     : ClientHTTPBase{std::move(move)}
     , init{std::move(move.init)}
     , stream{std::move(move.stream)}
 {}
 
+NISSE_HEADER_ONLY_INCLUDE
 ClientHTTP& ClientHTTP::operator=(ClientHTTP&& move) noexcept
 {
     swap(move);
     return *this;
 }
 
+NISSE_HEADER_ONLY_INCLUDE
 void ClientHTTP::swap(ClientHTTP& other) noexcept
 {
     ClientHTTPBase::swap(other);

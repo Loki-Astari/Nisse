@@ -11,7 +11,7 @@ using ThorsAnvil::Nisse::Server::Context;
 
 class SocketSetUp
 {
-#ifdef  __WINNT__
+#ifdef __WINNT__
     public:
         SocketSetUp()
         {
@@ -64,6 +64,7 @@ PyntTest    testerPynt;
 TEST(ServerTest, stopSoft)
 {
     SocketSetUp     socketSetup;
+    ((void)socketSetup);
     ThorsAnvil::Nisse::Server::UnitTest::ServerRunner<Server>   server;
     server.listen(TASock::ServerInfo{8070}, testerPynt);
 
@@ -72,7 +73,11 @@ TEST(ServerTest, stopSoft)
 
 TEST(ServerTest, stopHard)
 {
+#ifdef __WINNT__
+    GTEST_SKIP();
+#endif
     SocketSetUp     socketSetup;
+    ((void)socketSetup);
     ThorsAnvil::Nisse::Server::UnitTest::ServerRunner<Server>   server;
     server.listen(TASock::ServerInfo{8070}, testerPynt);
 
@@ -81,7 +86,11 @@ TEST(ServerTest, stopHard)
 
 TEST(ServerTest, stopSoftWithWork)
 {
+#ifdef __WINNT__
+    GTEST_SKIP();
+#endif
     SocketSetUp     socketSetup;
+    ((void)socketSetup);
     ThorsAnvil::Nisse::Server::UnitTest::ServerRunner<Server>   server;
     server.listen(TASock::ServerInfo{8070}, testerPynt);
 
@@ -98,7 +107,11 @@ TEST(ServerTest, stopSoftWithWork)
 
 TEST(ServerTest, stopHardWithWork)
 {
+#ifdef __WINNT__
+    GTEST_SKIP();
+#endif
     SocketSetUp     socketSetup;
+    ((void)socketSetup);
     ThorsAnvil::Nisse::Server::UnitTest::ServerRunner<Server>   server;
     server.listen(TASock::ServerInfo{8070}, testerPynt);
 

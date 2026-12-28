@@ -1,5 +1,6 @@
 #include "Response.h"
 #include "ThorsLogging/ThorsLogging.h"
+#include <algorithm>
 #include <limits>
 #include <stdexcept>
 

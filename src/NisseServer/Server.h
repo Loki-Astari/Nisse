@@ -109,7 +109,7 @@ namespace UnitTest
                 if (activeServer) {
                     return std::forward<std::function<R(T&)>>(action)(*activeServer);
                 }
-                return R{};
+                return R();
             }
             void stopHard()
             {
