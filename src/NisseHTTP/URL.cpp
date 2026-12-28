@@ -4,6 +4,8 @@
 
 using namespace ThorsAnvil::Nisse::HTTP;
 
+using namespace std::string_literals;
+
 NISSE_HEADER_ONLY_INCLUDE
 URL::URL(std::string_view href)
     : hrefValue{href}
@@ -15,6 +17,7 @@ URL::URL(std::string_view href)
     , pathRef{findPath(hrefValue)}
     , queryRef{findQuery(hrefValue)}
     , hashRef{findHash(hrefValue)}
+    , requestRef{findRequest(hrefValue)}
 {}
 
 NISSE_HEADER_ONLY_INCLUDE
@@ -28,6 +31,7 @@ URL::URL(std::string_view prot, std::string_view host, std::string_view request)
     , pathRef{findPath(hrefValue)}
     , queryRef{findQuery(hrefValue)}
     , hashRef{findHash(hrefValue)}
+    , requestRef{findRequest(hrefValue)}
 {}
 
 NISSE_HEADER_ONLY_INCLUDE
@@ -41,6 +45,7 @@ URL::URL(URL const& copy)
     , pathRef{copy.pathRef}
     , queryRef{copy.queryRef}
     , hashRef{copy.hashRef}
+    , requestRef{copy.requestRef}
 {}
 
 NISSE_HEADER_ONLY_INCLUDE
@@ -70,6 +75,7 @@ void URL::swap(URL& other) noexcept
     swap(pathRef,       other.pathRef);
     swap(queryRef,      other.queryRef);
     swap(hashRef,       other.hashRef);
+    swap(requestRef,    other.requestRef);
 }
 
 NISSE_HEADER_ONLY_INCLUDE
@@ -150,6 +156,12 @@ ViewPoint URL::findHash(std::string const& src)
     std::size_t beg = std::min(src.size(), src.find_first_of("#", skipProto));
     std::size_t end = src.size();
     return {beg, end - beg};
+}
+
+NISSE_HEADER_ONLY_INCLUDE
+ViewPoint URL::findRequest(std::string const& /*src*/)
+{
+    return {pathRef.start, queryRef.start + queryRef.len - pathRef.start};
 }
 
 NISSE_HEADER_ONLY_INCLUDE

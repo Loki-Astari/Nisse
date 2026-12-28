@@ -13,6 +13,10 @@ TEST(URLTest, URLDefaultConstruct)
     EXPECT_EQ("", url.pathname());
     EXPECT_EQ("", url.query());
     EXPECT_EQ("", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/", out.str());
 }
 
 TEST(URLTest, URLShortURL)
@@ -27,6 +31,10 @@ TEST(URLTest, URLShortURL)
     EXPECT_EQ("/page1", url.pathname());
     EXPECT_EQ("", url.query());
     EXPECT_EQ("", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/page1", out.str());
 }
 
 TEST(URLTest, URLShortURLWithCopy)
@@ -42,6 +50,10 @@ TEST(URLTest, URLShortURLWithCopy)
     EXPECT_EQ("/page1", url.pathname());
     EXPECT_EQ("", url.query());
     EXPECT_EQ("", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/page1", out.str());
 }
 
 /*
@@ -65,6 +77,10 @@ TEST(URLTest, URLShortURLWithMove)
     EXPECT_EQ("/page1", url.pathname());
     EXPECT_EQ("", url.query());
     EXPECT_EQ("", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/page1", out.str());
 }
 
 TEST(URLTest, URLConstructParts)
@@ -79,6 +95,10 @@ TEST(URLTest, URLConstructParts)
     EXPECT_EQ("/Plop/path/twin.stuff", url.pathname());
     EXPECT_EQ("?ace=4", url.query());
     EXPECT_EQ("#1234", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/Plop/path/twin.stuff?ace=4", out.str());
 }
 
 TEST(URLTest, URLConstructDirect)
@@ -93,6 +113,10 @@ TEST(URLTest, URLConstructDirect)
     EXPECT_EQ("/Plop/path/twin.stuff", url.pathname());
     EXPECT_EQ("?ace=4", url.query());
     EXPECT_EQ("#1234", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/Plop/path/twin.stuff?ace=4", out.str());
 }
 
 TEST(URLTest, URLConstructCopy)
@@ -117,6 +141,10 @@ TEST(URLTest, URLConstructCopy)
     EXPECT_EQ("/Plop/path/twin.stuff", url.pathname());
     EXPECT_EQ("?ace=4", url.query());
     EXPECT_EQ("#1234", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/Plop/path/twin.stuff?ace=4", out.str());
 }
 
 TEST(URLTest, URLConstructMove)
@@ -140,6 +168,10 @@ TEST(URLTest, URLConstructMove)
     EXPECT_EQ("/Plop/path/twin.stuff", url.pathname());
     EXPECT_EQ(":8080", url.port());
     EXPECT_EQ("/Plop/path/twin.stuff", url.pathname());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/Plop/path/twin.stuff?ace=4", out.str());
 }
 
 TEST(URLTest, URLConstructCopyAssign)
@@ -166,6 +198,10 @@ TEST(URLTest, URLConstructCopyAssign)
     EXPECT_EQ("/Plop/path/twin.stuff", url.pathname());
     EXPECT_EQ("?ace=4", url.query());
     EXPECT_EQ("#1234", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/Plop/path/twin.stuff?ace=4", out.str());
 }
 
 TEST(URLTest, URLConstructMoveAssign)
@@ -192,6 +228,10 @@ TEST(URLTest, URLConstructMoveAssign)
     EXPECT_EQ("/Plop/path/twin.stuff", url.pathname());
     EXPECT_EQ("?ace=4", url.query());
     EXPECT_EQ("#1234", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/Plop/path/twin.stuff?ace=4", out.str());
 }
 
 TEST(URLTest, NoPath)
@@ -207,6 +247,10 @@ TEST(URLTest, NoPath)
     EXPECT_EQ("", url.pathname());
     EXPECT_EQ("?ace=4&mace=12", url.query());
     EXPECT_EQ("#1234", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("?ace=4&mace=12", out.str());
 }
 
 TEST(URLTest, NoPathBadQuery)
@@ -222,6 +266,10 @@ TEST(URLTest, NoPathBadQuery)
     EXPECT_EQ("", url.pathname());
     EXPECT_EQ("&ace=4&mace=12", url.query());
     EXPECT_EQ("#1234", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("&ace=4&mace=12", out.str());
 }
 
 TEST(URLTest, NoPathNoQuery)
@@ -237,6 +285,10 @@ TEST(URLTest, NoPathNoQuery)
     EXPECT_EQ("", url.pathname());
     EXPECT_EQ("", url.query());
     EXPECT_EQ("#1234", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/", out.str());
 }
 
 TEST(URLTest, NoPathNoQueryNoHash)
@@ -251,6 +303,10 @@ TEST(URLTest, NoPathNoQueryNoHash)
     EXPECT_EQ("", url.pathname());
     EXPECT_EQ("", url.query());
     EXPECT_EQ("", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/", out.str());
 }
 
 TEST(URLTest, BadQuery)
@@ -265,6 +321,10 @@ TEST(URLTest, BadQuery)
     EXPECT_EQ("/Plop/path/twin.stuff", url.pathname());
     EXPECT_EQ("&ace=4&mace=12", url.query());
     EXPECT_EQ("#1234", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/Plop/path/twin.stuff&ace=4&mace=12", out.str());
 }
 
 TEST(URLTest, NoQuery)
@@ -279,6 +339,10 @@ TEST(URLTest, NoQuery)
     EXPECT_EQ("/Plop/path/twin.stuff", url.pathname());
     EXPECT_EQ("", url.query());
     EXPECT_EQ("#1234", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/Plop/path/twin.stuff", out.str());
 }
 
 TEST(URLTest, NoQueryNoHash)
@@ -293,6 +357,10 @@ TEST(URLTest, NoQueryNoHash)
     EXPECT_EQ("/Plop/path/twin.stuff", url.pathname());
     EXPECT_EQ("", url.query());
     EXPECT_EQ("", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/Plop/path/twin.stuff", out.str());
 }
 
 TEST(URLTest, NoHash)
@@ -307,6 +375,10 @@ TEST(URLTest, NoHash)
     EXPECT_EQ("/Plop/path/twin.stuff", url.pathname());
     EXPECT_EQ("?ace=4", url.query());
     EXPECT_EQ("", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/Plop/path/twin.stuff?ace=4", out.str());
 }
 
 TEST(URLTest, NoPort)
@@ -321,6 +393,10 @@ TEST(URLTest, NoPort)
     EXPECT_EQ("/Plop/path/twin.stuff", url.pathname());
     EXPECT_EQ("?ace=4", url.query());
     EXPECT_EQ("#1234", url.hash());
+
+    std::stringstream out;
+    out << url;
+    EXPECT_EQ("/Plop/path/twin.stuff?ace=4", out.str());
 }
 
 
