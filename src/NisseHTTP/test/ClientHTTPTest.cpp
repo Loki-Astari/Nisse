@@ -120,6 +120,7 @@ ThorsAnvil::Serialize::PrinterConfig    outputConfig{ThorsAnvil::Serialize::Outp
 TEST(ClientHTTPTest, GetChunked)
 {
     SocketSetUp                 setup;
+    ((void)setup);
     HTTPTestServerRunner        server;
     HTTP::ClientHTTP            client({"127.0.0.1", 8080}, HTTP::Version::HTTP1_0);
 
@@ -130,6 +131,7 @@ TEST(ClientHTTPTest, GetChunked)
 TEST(ClientHTTPTest, GetChunkedWithFlush)
 {
     SocketSetUp                 setup;
+    ((void)setup);
     HTTPTestServerRunner        server;
     HTTP::ClientHTTP            client({"127.0.0.1", 8080}, HTTP::Version::HTTP1_0);
 
@@ -139,6 +141,7 @@ TEST(ClientHTTPTest, GetChunkedWithFlush)
 TEST(ClientHTTPTest, GetSized)
 {
     SocketSetUp                 setup;
+    ((void)setup);
     HTTPTestServerRunner        server;
     HTTP::ClientHTTP            client({"127.0.0.1", 8080}, HTTP::Version::HTTP1_0);
 
@@ -149,6 +152,7 @@ TEST(ClientHTTPTest, GetSized)
 TEST(ClientHTTPTest, GetSizedWithFlush)
 {
     SocketSetUp                 setup;
+    ((void)setup);
     HTTPTestServerRunner        server;
     HTTP::ClientHTTP            client({"127.0.0.1", 8080}, HTTP::Version::HTTP1_0);
 
@@ -159,6 +163,7 @@ TEST(ClientHTTPTest, GetSizedWithFlush)
 TEST(ClientHTTPTest, GetTwoPagesConnectionNotClosed)
 {
     SocketSetUp                 setup;
+    ((void)setup);
     HTTPTestServerRunner        server;
     HTTP::ClientHTTP            client({"127.0.0.1", 8080}, HTTP::Version::HTTP1_1);    // HTTP1.1 does not close connection by default.
 
@@ -172,6 +177,7 @@ TEST(ClientHTTPTest, GetTwoPagesConnectionNotClosed)
 TEST(ClientHTTPTest, GetTwoPagesConnection_IS_Closed)
 {
     SocketSetUp                 setup;
+    ((void)setup);
     HTTPTestServerRunner        server;
     HTTP::ClientHTTP            client({"127.0.0.1", 8080}, HTTP::Version::HTTP1_0);
 
@@ -185,6 +191,7 @@ TEST(ClientHTTPTest, GetTwoPagesConnection_IS_Closed)
 TEST(ClientHTTPTest, ServerDoesNotExplicitlyReadBody)
 {
     SocketSetUp                 setup;
+    ((void)setup);
     using namespace std::string_literals;
     HTTPTestServerRunner        server;
     HTTP::ClientHTTP            client({"127.0.0.1", 8080}, HTTP::Version::HTTP1_1);
@@ -200,6 +207,7 @@ TEST(ClientHTTPTest, ServerDoesNotExplicitlyReadBody)
 TEST(ClientHTTPTest, MCPIssue)
 {
     SocketSetUp                 setup;
+    ((void)setup);
     HTTPTestServerRunner        server;
 
     ThorsAnvil::Nisse::HTTP::ClientHTTP client{ThorsAnvil::ThorsSocket::SocketInfo{"localhost", 8080}, ThorsAnvil::Nisse::HTTP::Version::HTTP1_0 };
@@ -228,6 +236,7 @@ TEST(ClientHTTPTest, MCPIssue)
 TEST(ClientHTTPTest, ClientSendsLessThanServerExpects)
 {
     SocketSetUp                 setup;
+    ((void)setup);
     HTTPTestServerRunner        server;
     std::ostringstream   result;
 
