@@ -6,6 +6,42 @@ This component is part of [ThorsAnvil](https://github.com/Loki-Astari/ThorsAnvil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [12.0.0]
+
+### Breaking Changes
+- Renamed `Nisse::Server::NisseServer` to `Nisse::Server::Server` (header `NisseServer/NisseServer.h` is now `NisseServer/Server.h`)
+- Removed `ClientResponse`, `ClientStream` and the old `ClientRequest` class (use `ClientHTTP`)
+- Removed `HeaderResponse` and `HeaderPassThrough`: `Response::addHeaders()` replaced by `Response::addHeader(name, value)`
+
+### Added
+- `ClientHTTP`: HTTP client with persistent connections
+  - `get()`, `put()` and `post()` serialize the request and de-serialize the response
+  - `get_async()`, `put_async()` and `post_async()` pass the response to a callback
+  - Automatically reconnects if the server closes the connection
+  - Movable
+- `Nisse::HTTP::Server`: simple HTTP server with a built-in control port
+- `ContextThreadNotify`: notifies client code when a coroutine is suspended and resumed, as it may be resumed on a different thread
+- `ServerRunner`: standard way to run a server in unit tests
+- `URL` can be written to a stream as the request path
+
+### Changed
+- `Response::setStatus()` and `Response::addHeader()` can be chained
+- Access to header fields is case insensitive
+- The server sends `connection: close` when it is about to close the connection
+- Logging macros updated to the RFC-5424 naming convention
+
+### Fixed
+- Multiple requests already buffered on the same connection are all processed
+- Any part of the request body not read by the handler is discarded, so it does not corrupt the next request
+- Fixed handling of the end of chunked streams
+- Coroutines are cleanly terminated when their socket is closed or the server shuts down
+- `addTimer()` supports timers longer than 35 minutes and correctly handles timers longer than a second
+
+## [11.1.0] - 2026-07-06
+
+### Changed
+- Improved event handler logging
+
 ## [11.0.0] - 2026-06-24
 
 ### Changed
