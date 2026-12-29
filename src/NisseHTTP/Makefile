@@ -3,6 +3,7 @@ THORSANVIL_ROOT				?= $(realpath ../../)
 TARGET						= NisseHTTP.defer
 NAMESPACE					= ThorsAnvil::Nisse::NisseHTTP
 DEFER_NAME					= Nisse
+COVERAGE_REQUIRED			= 70
 
 
 LDLIBS_EXTERN_BUILD			+= ThorSerialize MagicEnum event BoostCoRoutine
