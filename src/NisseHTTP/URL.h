@@ -6,6 +6,8 @@
 #include <string>
 #include <string_view>
 #include <ostream>
+#include <charconv>
+#include <system_error>
 
 namespace ThorsAnvil::Nisse::HTTP
 {
@@ -15,8 +17,9 @@ struct ViewPoint
     std::size_t         start   = 0;
     std::size_t         len     = 0;
 
-    std::string_view    getView(std::string const& s) const     {return {&s[start], len};}
+    std::string_view    getView(std::string const& s, int offset = 0) const     {return {&s[start + offset], len};}
     std::size_t         size() const                            {return len;}
+    bool                empty() const                           {return len == 0;}
 
     void remove_prefix(std::size_t s)                           {start += s; len -= s;}
     void remove_suffix(std::size_t s)                           {len -= s;}
@@ -54,10 +57,15 @@ class URL
         std::string_view        origin()    const {return originRef.getView(hrefValue);}    // 'http://localhost:53'
         std::string_view        host()      const {return hostRef.getView(hrefValue);}      // 'localhost:53',
         std::string_view        hostname()  const {return hostnameRef.getView(hrefValue);}  // 'localhost',
-        std::string_view        port()      const {return portRef.getView(hrefValue);}      // '53'
+        std::string_view        port()      const {return portRef.getView(hrefValue);}      // ':53'
         std::string_view        pathname()  const {return pathRef.getView(hrefValue);}      // '/status',
         std::string_view        query()     const {return queryRef.getView(hrefValue);}     // '?name=ryan',
         std::string_view        hash()      const {return hashRef.getView(hrefValue);}      // '#234'
+
+        // If no port provided in the URL use defaultValue.
+        // If port is provided but not valid then return 0
+        // Otherwise return the value in the URL.
+        int                     customPort(int defaultValue) const{return portRef.empty() ? defaultValue : stoi(portRef.getView(hrefValue, 1));}
 
         friend std::ostream& operator<<(std::ostream& stream, URL const& data)
         {
@@ -70,6 +78,13 @@ class URL
         void swap(URL& other) noexcept;
         friend void swap(URL& lhs, URL& rhs) noexcept {lhs.swap(rhs);}
     private:
+        int stoi(std::string_view view) const
+        {
+            int result;
+            auto end = view.data() + view.size();
+            auto [ptr, ec] = std::from_chars(view.data(), end, result);
+            return ec == std::errc{} && ptr == end ? result : 0;
+        }
         static std::string buildHref(std::string_view prot, std::string_view host, std::string_view request);
         ViewPoint findProtocol(std::string const& src);
         ViewPoint findOrigin(std::string const& src);
