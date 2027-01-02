@@ -27,6 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 - `Response::setStatus()` and `Response::addHeader()` can be chained
+- `Response::setStatus()` can be called at any point before the body is started (previously it had to be before the first header)
+- If the body of a request is invalid, `Request::body()` is marked as bad
 - Access to header fields is case insensitive
 - The server sends `connection: close` when it is about to close the connection
 - Logging macros updated to the RFC-5424 naming convention
@@ -34,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 - The length of the HTTP request line is limited to 8K (the same as a header line)
 - The response to an invalid request line includes the HTTP version
+- Errors are no longer sent as `200 OK` when the connection is about to be closed
+- If the body of a request is invalid the client gets a 400 response (previously the response had no status line or headers)
 - The connection is closed after invalid trailers, so that what follows is not read as another request
 - A body containing the byte 0xFF is no longer cut short, which could also cause the rest of it to be read as another request
 - A request with headers that are too long gets a 400 response (previously the connection was closed without one)

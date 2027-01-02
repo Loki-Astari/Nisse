@@ -569,3 +569,22 @@ TEST(RequestTest, UnreadBodyWith0xFFIsDiscarded)
     EXPECT_TRUE(next.isValidRequest());
     EXPECT_EQ("/next", next.getUrl().pathname());
 }
+
+TEST(RequestTest, InvalidBodyIsBad)
+{
+    for (std::string const body: {"5\r\nhello\r\nZZ\r\n", "5\r\nhelloXX0\r\n\r\n", "5\r\nhello\r\n0\r\nno colon\r\n\r\n"})
+    {
+        SCOPED_TRACE("Body: " + body);
+        std::stringstream   stream{"POST /path HTTP/1.1\r\n"
+                                   "host: thorsanvil.dev:8080\r\n"
+                                   "transfer-encoding: chunked\r\n"
+                                   "\r\n" + body};
+        Request             request("http", stream);
+        EXPECT_TRUE(request.isValidRequest());
+
+        std::string         data;
+        std::getline(request.body(), data);
+        EXPECT_EQ("hello", data);
+        EXPECT_TRUE(request.body().bad());
+    }
+}

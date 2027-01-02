@@ -67,3 +67,51 @@ TEST(MugServerTest, HeaderLineTooLongGetsResponse)
     std::string         start = "GET /files/page1 HTTP/1.1\r\nx-long: ";
     EXPECT_EQ("HTTP/1.1 400 Bad Request\r", getStatusLine(start + std::string(4096 * 3 - start.size(), 'a')));
 }
+
+// Send raw data to the server, and return everything it sends before closing the connection.
+std::string getAllResponses(std::string const& message)
+{
+    ThorsAnvil::ThorsSocket::SocketStream   stream{{"localhost", 8070}};
+    stream << message << std::flush;
+    return std::string(std::istreambuf_iterator<char>{stream}, std::istreambuf_iterator<char>{});
+}
+
+TEST(MugServerTest, ErrorStatusWhenConnectionCloses)
+{
+#ifdef  __WINNT__
+    GTEST_SKIP();
+#endif
+
+    WebServerRunner     server;
+    std::string const   expected = " 404 Not Found\r\nconnection: close\r\ncontent-length: 0\r\n\r\n";
+    EXPECT_EQ("HTTP/1.1" + expected, getAllResponses("GET /missing HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n"));
+    EXPECT_EQ("HTTP/1.0" + expected, getAllResponses("GET /missing HTTP/1.0\r\nhost: localhost\r\n\r\n"));
+}
+
+// Sends the body of the request back to the client.
+class EchoServer: public ThorsAnvil::Nisse::HTTP::UnitTest::WebServer
+{
+    public:
+        EchoServer()
+        {
+            using ThorsAnvil::Nisse::HTTP::Request;
+            using ThorsAnvil::Nisse::HTTP::Response;
+            addPath(ThorsAnvil::Nisse::HTTP::Method::POST, "/read", [](Request const& request, Response& response)
+            {
+                std::string  body(std::istreambuf_iterator<char>{request.body()}, std::istreambuf_iterator<char>{});
+                response.body(body.size()) << body;
+                return true;
+            });
+        }
+};
+
+TEST(MugServerTest, InvalidBodyGetsOneResponse)
+{
+#ifdef  __WINNT__
+    GTEST_SKIP();
+#endif
+
+    ThorsAnvil::Nisse::Server::UnitTest::ServerRunner<EchoServer>   server;
+    EXPECT_EQ("HTTP/1.1 400 Bad Request\r\ncontent-length: 5\r\n\r\nhello",
+              getAllResponses("POST /read HTTP/1.1\r\nhost: localhost\r\ntransfer-encoding: chunked\r\n\r\n5\r\nhello\r\nZZ\r\n"));
+}

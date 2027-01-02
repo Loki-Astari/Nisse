@@ -241,6 +241,10 @@ bool Request::buildStream(std::istream& stream)
             if (stream && !readHeaders(tail, stream)) {
                 stream.setstate(std::ios_base::failbit);
             }
+            // Let the user know that the body is not complete.
+            if (!stream) {
+                input.setstate(std::ios_base::badbit);
+            }
         };
         input.addBuffer(StreamBufInput(stream, Encoding::Chunked, std::move(complete)));
     }

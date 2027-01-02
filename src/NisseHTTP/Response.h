@@ -4,6 +4,7 @@
 #include "NisseHTTPConfig.h"
 #include "StreamOutput.h"
 #include <iostream>
+#include <string>
 #include <string_view>
 #include <chrono>
 
@@ -14,14 +15,15 @@ class Response
 {
     Version         version;
     StatusCode      statusCode;
-    bool            headerSent;
+    std::string     headers;            // Not sent until the body is started (or the response is destroyed).
 
     std::ostream&   baseStream;
     StreamOutput    stream;
 
     std::chrono::time_point<std::chrono::high_resolution_clock>  checkPoint;
 
-    void sendHeaderIfNotSent();
+    bool bodyStarted() const {return stream.rdbuf() != nullptr;}
+    void sendHeaders(std::string_view bodyHeader);
 
     public:
         Response(std::ostream& stream, Version version, int code = 200);

@@ -347,3 +347,58 @@ TEST(ResponseTest, MultiperHeadersOK)
     );
 }
 
+TEST(ResponseTest, SetStatusAfterHeader)
+{
+    std::stringstream   ss;
+    {
+        Response            response(ss, Version::HTTP1_1);
+        response.addHeader("connection", "close");
+        response.setStatus(404);
+    }
+
+    EXPECT_EQ("HTTP/1.1 404 Not Found\r\n"
+              "connection: close\r\n"
+              "content-length: 0\r\n"
+              "\r\n", ss.str());
+}
+
+TEST(ResponseTest, SetStatusAfterBody)
+{
+    std::stringstream   ss;
+    Response            response(ss, Version::HTTP1_1);
+    response.body(0);
+
+    EXPECT_THROW(response.setStatus(404), std::runtime_error);
+}
+
+// Reading the request failed before the response is sent.
+std::string responseWhenRequestBodyInvalid(int status)
+{
+    std::stringstream   ss;
+    {
+        Response            response(ss, Version::HTTP1_1, status);
+        ss.setstate(std::ios_base::failbit);
+        response.addHeader("x-foo", "bar");
+        response.body(5) << "hello";
+    }
+    EXPECT_TRUE(ss.fail());
+    return ss.str();
+}
+
+TEST(ResponseTest, RequestBodyInvalid)
+{
+    EXPECT_EQ("HTTP/1.1 400 Bad Request\r\n"
+              "x-foo: bar\r\n"
+              "content-length: 5\r\n"
+              "\r\n"
+              "hello", responseWhenRequestBodyInvalid(200));
+}
+
+TEST(ResponseTest, RequestBodyInvalidKeepsError)
+{
+    EXPECT_EQ("HTTP/1.1 501 Not Implemented\r\n"
+              "x-foo: bar\r\n"
+              "content-length: 5\r\n"
+              "\r\n"
+              "hello", responseWhenRequestBodyInvalid(501));
+}
