@@ -43,7 +43,18 @@ NISSE_HEADER_ONLY_INCLUDE
 std::string_view Request::readFirstLine(std::istream& stream)
 {
     // Read the first line
-    std::getline(stream, messageHeader);
+    // Limit the size, so a client can not use up all our memory.
+    std::array<char, maxHeaderSize> lineBuffer;
+    stream.getline(lineBuffer.data(), maxHeaderSize);
+    if (stream.fail() && !stream.eof())
+    {
+        ThorsLogError("ThorsAnvil::Nisse::HTTP::Request", "readFirstLine", ": Request line too long");
+        stream.clear();     // So that the error response can be sent.
+        failResponse.insert_or_assign("error", "Invalid HTTP Request");
+        failResponse.insert_or_assign("reason", "Request line too long");
+        return "";
+    }
+    messageHeader = lineBuffer.data();
     if (messageHeader.size() > 0 && messageHeader[messageHeader.size() - 1] == '\r') {
         messageHeader.resize(messageHeader.size() - 1);
     }

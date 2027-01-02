@@ -19,7 +19,9 @@ ThorsAnvil::Nisse::Server::PyntResult PyntHTTP::handleRequest(TASock::SocketStre
     // then the request is invalid and we will immediately return and close the connection.
     if (!request.isValidRequest())
     {
-        Response    clientError(stream, request.getVersion(), 400);
+        // If the first line is invalid we may not know the version, but the response must still have one.
+        Version     version = request.getVersion() == Version::Unknown ? Version::HTTP1_1 : request.getVersion();
+        Response    clientError(stream, version, 400);
         for (auto const& fail: request.failHeader()) {
             clientError.addHeader(fail.first, fail.second);
         }

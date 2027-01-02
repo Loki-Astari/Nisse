@@ -406,3 +406,45 @@ TEST(RequestTest, UnsoportTransferEncodingInformation)
     EXPECT_FALSE(request.isValidRequest());
     EXPECT_FALSE(request.failHeader().empty());
 }
+
+// Builds a request where the first line (including the '\r' but not the '\n') is exactly "size" bytes.
+std::string requestWithLineSize(std::size_t size)
+{
+    std::string     start   = "GET /";
+    std::string     end     = " HTTP/1.1\r";
+    return start + std::string(size - start.size() - end.size(), 'a') + end + "\n"
+           "host: thorsanvil.dev:8080\r\n"
+           "\r\n";
+}
+
+TEST(RequestTest, RequestLineMaxSize)
+{
+    std::stringstream   stream{requestWithLineSize(8191)};
+    Request             request("http", stream);
+
+    EXPECT_TRUE(request.isValidRequest());
+    EXPECT_EQ(Version::HTTP1_1, request.getVersion());
+    EXPECT_EQ(8190, request.httpRawRequest().size());
+}
+
+TEST(RequestTest, RequestLineTooLong)
+{
+    std::stringstream   stream{requestWithLineSize(8192)};
+    Request             request("http", stream);
+
+    EXPECT_FALSE(request.isValidRequest());
+    EXPECT_EQ("Request line too long", request.failHeader().at("reason"));
+    // The stream must be usable, so we can send the error to the client.
+    EXPECT_TRUE(stream.good());
+}
+
+TEST(RequestTest, RequestLineNeverEnds)
+{
+    std::stringstream   stream{"GET /" + std::string(1'000'000, 'a')};
+    Request             request("http", stream);
+
+    EXPECT_FALSE(request.isValidRequest());
+    EXPECT_EQ("Request line too long", request.failHeader().at("reason"));
+    // We should have stopped reading when we reached the limit.
+    EXPECT_EQ(8191, stream.tellg());
+}

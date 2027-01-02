@@ -32,6 +32,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - Logging macros updated to the RFC-5424 naming convention
 
 ### Fixed
+- The length of the HTTP request line is limited to 8K (the same as a header line)
+- The response to an invalid request line includes the HTTP version
 - A server that runs out of file descriptors starts accepting connections again when some are released
 - A coroutine that blocks several times in a row on a shared socket (`AsyncSharedSocket`) is now always resumed
 - Multiple requests already buffered on the same connection are all processed
