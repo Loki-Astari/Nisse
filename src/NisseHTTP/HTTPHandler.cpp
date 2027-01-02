@@ -28,8 +28,10 @@ NISSE_HEADER_ONLY_INCLUDE
 void HTTPHandler::addHeaders(RequestVariables& var, HeaderRequest const& headers)
 {
     for (auto const& head: headers) {
-        ThorsLogTrack("ThorsAnvil::Nisse::HTTP::HTTPHandler", "addHeaders", head.first, " => ", head.second.back());
-        var.insert_or_assign(head.first, head.second.back());
+        using namespace std::string_literals;
+        std::string const& value = head.second.empty() ? ""s : head.second.back();
+        ThorsLogTrack("ThorsAnvil::Nisse::HTTP::HTTPHandler", "addHeaders", head.first, " => ", value);
+        var.insert_or_assign(head.first, value);
     }
 }
 

@@ -258,4 +258,26 @@ TEST(HTTPHandlerTest, TwoRegisteredHitsFirstAfterReplacement)
     EXPECT_EQ(4, validate);
 }
 
+TEST(HTTPHandlerTest, HeaderWithNoValue)
+{
+    HTTPHandler         httpHandler;
+    int                 count = 0;
+    httpHandler.addPath(Method::GET, "/path", [&count](Request const& request, Response&)
+    {
+        ++count;
+        EXPECT_TRUE(request.headers().hasHeader(std::string{"x-foo"}));
+        EXPECT_EQ("", request.variables()["x-foo"]);
+        return true;
+    });
 
+    std::stringstream   input{"GET /path HTTP/1.1\r\n"
+                              "host: google.com\r\n"
+                              "X-Foo:\r\n"
+                              "\r\n"};
+    std::stringstream   output;
+    Request     request("http", input);
+    Response    response(output, Version::HTTP1_1);
+    httpHandler.processRequest(request, response);
+
+    EXPECT_EQ(1, count);
+}
