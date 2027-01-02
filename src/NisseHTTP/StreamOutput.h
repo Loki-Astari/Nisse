@@ -54,7 +54,7 @@ class StreamBufOutput: public std::streambuf
         void checkBuffer();
         void outputChunkSize(std::streamsize size);
         char toHex(int digit);
-        void sendAllData(char const* s, std::streamsize size);
+        bool sendAllData(char const* s, std::streamsize size);
 
         std::streamsize xsputnChunked(char_type const*,std::streamsize);
         std::streamsize xsputnLength(char_type const*,std::streamsize);

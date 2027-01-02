@@ -181,3 +181,76 @@ TEST(StreamOutputTest, ChunkedWithPutWithMore)
     EXPECT_EQ("7\r\nabcde15\r\n0\r\n\r\n", ss.str());
 }
 
+namespace
+{
+// The client has closed the connection: No data can be written.
+struct ClosedBuffer: public std::streambuf
+{
+    virtual std::streamsize xsputn(char const*, std::streamsize) override   {return 0;}
+    virtual int_type        overflow(int_type) override                     {return traits_type::eof();}
+};
+
+// The client has closed the connection: Writing throws (See: FileDescriptor::writeToStream() EPIPE).
+struct ThrowingBuffer: public std::streambuf
+{
+    virtual std::streamsize xsputn(char const*, std::streamsize) override   {throw std::runtime_error("Broken pipe");}
+    virtual int_type        overflow(int_type) override                     {throw std::runtime_error("Broken pipe");}
+};
+}
+
+TEST(StreamOutputTest, LengthWriteToClosedStreamFails)
+{
+    ClosedBuffer        closed;
+    std::ostream        base(&closed);
+    StreamOutput        streamOutput(base, 5000);
+
+    streamOutput << std::string(5000, 'x');
+    EXPECT_TRUE(streamOutput.bad());
+}
+
+TEST(StreamOutputTest, ChunkedWriteToClosedStreamFails)
+{
+    ClosedBuffer        closed;
+    std::ostream        base(&closed);
+    StreamOutput        streamOutput(base, Encoding::Chunked);
+
+    streamOutput << std::string(5000, 'x');
+    EXPECT_TRUE(streamOutput.bad());
+}
+
+TEST(StreamOutputTest, ChunkedPutToClosedStreamFails)
+{
+    ClosedBuffer        closed;
+    std::ostream        base(&closed);
+    StreamOutput        streamOutput(base, Encoding::Chunked);
+
+    // The failure is not seen until the chunk buffer is full.
+    for (int loop = 0; loop < 5000 && streamOutput; ++loop) {
+        streamOutput.put('x');
+    }
+    EXPECT_TRUE(streamOutput.bad());
+}
+
+TEST(StreamOutputTest, LengthDestructorDoesNotThrow)
+{
+    ThrowingBuffer      throwing;
+    std::ostream        base(&throwing);
+    {
+        // Not all the data is written, so the destructor will try and pad the output.
+        StreamOutput        streamOutput(base, 10);
+    }
+    SUCCEED();
+}
+
+TEST(StreamOutputTest, ChunkedDestructorDoesNotThrow)
+{
+    ThrowingBuffer      throwing;
+    std::ostream        base(&throwing);
+    {
+        // The data is still in the chunk buffer, so it is written by the destructor.
+        StreamOutput        streamOutput(base, Encoding::Chunked);
+        streamOutput << "Data";
+        EXPECT_TRUE(streamOutput.good());
+    }
+    SUCCEED();
+}

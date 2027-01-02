@@ -9,7 +9,18 @@ using namespace ThorsAnvil::Nisse::HTTP;
 NISSE_HEADER_ONLY_INCLUDE
 StreamBufOutput::~StreamBufOutput()
 {
-    done();
+    try
+    {
+        done();
+    }
+    catch (std::exception const& e)
+    {
+        ThorsLogInfo("ThorsAnvil::Nisse::HTTP::StreamBufOutput", "~StreamBufOutput", e.what());
+    }
+    catch (...)
+    {
+        ThorsLogInfo("ThorsAnvil::Nisse::HTTP::StreamBufOutput", "~StreamBufOutput", "Unknown");
+    }
 }
 
 NISSE_HEADER_ONLY_INCLUDE
@@ -141,7 +152,9 @@ void StreamBufOutput::done()
             while (remaining > 0)
             {
                 std::streamsize next = std::min(static_cast<std::streamsize>(chunkBuffer.size()), remaining);
-                buffer->sputn(chunkBuffer.data(), next);
+                if (buffer->sputn(chunkBuffer.data(), next) == 0) {
+                    break;
+                }
                 remaining -= next;
             }
         }
@@ -153,15 +166,19 @@ void StreamBufOutput::done()
 }
 
 NISSE_HEADER_ONLY_INCLUDE
-void StreamBufOutput::sendAllData(char const* s, std::streamsize size)
+bool StreamBufOutput::sendAllData(char const* s, std::streamsize size)
 {
     ThorsLogTrace("ThorsAnvil::Nisse::HTTP::StreamBufOutput", "sendAllData", "Entered");
     while (size != 0)
     {
         std::streamsize sent = buffer->sputn(s, size);
+        if (sent == 0) {
+            return false;
+        }
         s    += sent;
         size -= sent;
     }
+    return true;
 }
 
 NISSE_HEADER_ONLY_INCLUDE
@@ -200,10 +217,15 @@ std::streamsize StreamBufOutput::xsputnChunked(char_type const* s,std::streamsiz
     {
         std::streamsize     chunkSize = chunkBufferSize - remaining + count;
         outputChunkSize(chunkSize);
-        sendAllData(&chunkBuffer[0], chunkBufferSize - remaining);
-        sendAllData(s, count);
-        sendAllData("\r\n", 2);
-        remaining = chunkBufferSize;
+        if (    sendAllData(&chunkBuffer[0], chunkBufferSize - remaining)
+             && sendAllData(s, count)
+             && sendAllData("\r\n", 2))
+        {
+            remaining = chunkBufferSize;
+        }
+        else {
+            return 0;
+        }
     }
     else
     {
@@ -222,6 +244,9 @@ std::streamsize StreamBufOutput::xsputnLength(char_type const* s,std::streamsize
     {
         std::size_t max = std::min(count, remaining);
         std::streamsize sent = buffer->sputn(s, max);
+        if (sent == 0) {
+            break;
+        }
         s           += sent;
         count       -= sent;
         result      += sent;
@@ -252,7 +277,9 @@ StreamBufOutput::int_type StreamBufOutput::overflowChunked(int_type ch)
     if (ch != traits::eof())
     {
         char_type v = ch;
-        xsputnChunked(&v, 1);
+        if (xsputnChunked(&v, 1) == 0) {
+            return traits::eof();
+        }
     }
     return 1;
 }
