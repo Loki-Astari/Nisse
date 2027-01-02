@@ -36,6 +36,14 @@ struct TaskYieldAction
  */
 using CoRoutine     = boost::coroutines2::coroutine<TaskYieldAction>::pull_type;
 using Yield         = boost::coroutines2::coroutine<TaskYieldAction>::push_type;
+
+// A suspended CoRoutine that is waiting for a shared resource.
+struct WaitingStream
+{
+    CoRoutine*          coRoutine;
+    int                 owner;          // The id of the stream (in Store) that owns coRoutine
+};
+
 using ServerTask    = std::function<void(TASock::Server& stream, Yield& yield)>;
 using StreamTask    = std::function<void(TASock::SocketStream& stream, Yield& yield)>;
 using ServerCreator = std::function<CoRoutine(ServerData&)>;

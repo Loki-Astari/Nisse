@@ -130,6 +130,7 @@ void Store::operator()(StateUpdateCreateOwnedFD& update)
 
     auto [iter, ok] = data.insert_or_assign(update.fd,
                                             OwnedFD{&linkedStreamCo,
+                                                    update.linkedStream,
                                                     std::move(update.readEvent),
                                                     std::move(update.writeEvent)
                                                    });
@@ -239,7 +240,7 @@ void Store::operator()(StateUpdateRestoreRead& update)
             if (std::holds_alternative<StreamData>(ownerDataRef))
             {
                 StreamData& ownerStreamRef  = std::get<StreamData>(ownerDataRef);
-                data.readWaiting.emplace_back(&ownerStreamRef.coRoutine);
+                data.readWaiting.push_back({&ownerStreamRef.coRoutine, update.owner});
                 data.readEvent.add();
             }
         }
@@ -277,7 +278,7 @@ void Store::operator()(StateUpdateRestoreWrite& update)
             if (std::holds_alternative<StreamData>(ownerDataRef))
             {
                 StreamData& ownerStreamRef  = std::get<StreamData>(ownerDataRef);
-                data.writeWaiting.emplace_back(&ownerStreamRef.coRoutine);
+                data.writeWaiting.push_back({&ownerStreamRef.coRoutine, update.owner});
                 data.writeEvent.add();
             }
         }

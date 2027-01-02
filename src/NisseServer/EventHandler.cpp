@@ -217,24 +217,24 @@ void EventHandler::handleStreamEvent(StreamData& info, int fd, EventType type)
 }
 
 NISSE_HEADER_ONLY_INCLUDE
-void EventHandler::handleLinkStreamEvent(OwnedFD& info, int fd, EventType)
+void EventHandler::handleLinkStreamEvent(OwnedFD& info, int /*fd*/, EventType)
 {
     ThorsLogTrace("ThorsAnvil::Nisse::Server::EventHandler", "handleLinkStreamEvent", "Link stream");
-    addJob(*(info.linkedStreamCoRoutine), fd);
+    addJob(*(info.linkedStreamCoRoutine), info.owner);
 }
 
 NISSE_HEADER_ONLY_INCLUDE
-void EventHandler::handlePipeStreamEvent(SharedFD& info, int fd, EventType type)
+void EventHandler::handlePipeStreamEvent(SharedFD& info, int /*fd*/, EventType type)
 {
     ThorsLogTrace("ThorsAnvil::Nisse::Server::EventHandler", "handlePipeStreamEvent", "Pipe Streaming");
-    std::deque<CoRoutine*>& nextData = (type == EventType::Read) ? info.readWaiting : info.writeWaiting;
+    std::deque<WaitingStream>& nextData = (type == EventType::Read) ? info.readWaiting : info.writeWaiting;
     Event&                  nextEvent= (type == EventType::Read) ? info.readEvent   : info.writeEvent;
     if (nextData.size() != 0)
     {
-        CoRoutine* next = nextData.front();
+        WaitingStream next = nextData.front();
         nextData.pop_front();
 
-        addJob(*next, fd);
+        addJob(*next.coRoutine, next.owner);
         if (nextData.size() != 0) {
             nextEvent.add();
         }
@@ -272,16 +272,16 @@ bool EventHandler::checkFileDescriptorOK(int fd, EventType type)
 }
 
 NISSE_HEADER_ONLY_INCLUDE
-void EventHandler::addJob(CoRoutine& work, int fd)
+void EventHandler::addJob(CoRoutine& work, int owner)
 {
     /*
      * Add a job to the task queue.
      * This calls the passed CoRoutine and then updates the state of the object.
      * Note: The update is done via requestChange() as it can be called by any thread.
      */
-    jobQueue.addJob([&work, fd, &store = this->store]()
+    jobQueue.addJob([&work, owner, &store = this->store]()
     {
-        TaskYieldAction task = {TaskYieldState::Remove, fd};
+        TaskYieldAction task = {TaskYieldState::Remove, owner};
         try
         {
             // increment the number of active jobs.
@@ -310,7 +310,7 @@ void EventHandler::addJob(CoRoutine& work, int fd)
                 // But the connection is still open for additional requests.
                 // But we are not in the middle of a job is we will decrement the active count.
                 store.decActive();
-                store.requestChange(StateUpdateRestoreRead{task.fd, fd});
+                store.requestChange(StateUpdateRestoreRead{task.fd, owner});
                 break;
             case TaskYieldState::RestoreRead:
                 // The job has yielded because it is waiting for data from the client.
@@ -319,7 +319,7 @@ void EventHandler::addJob(CoRoutine& work, int fd)
                 //       another time. So the yield return point will decrement the count
                 //       to compensate so we don't overcount.
                 //       See Server::createStreamJob() (The CoRoutine)
-                store.requestChange(StateUpdateRestoreRead{task.fd, fd});
+                store.requestChange(StateUpdateRestoreRead{task.fd, owner});
                 break;
             case TaskYieldState::RestoreWrite:
                 // The job has yielded because it is waiting to write data to the client.
@@ -328,7 +328,7 @@ void EventHandler::addJob(CoRoutine& work, int fd)
                 //       another time. So the yield return point will decrement the count
                 //       to compensate so we don't overcount.
                 //       See Server::createStreamJob() (The CoRoutine)
-                store.requestChange(StateUpdateRestoreWrite{task.fd, fd});
+                store.requestChange(StateUpdateRestoreWrite{task.fd, owner});
                 break;
         }
     });

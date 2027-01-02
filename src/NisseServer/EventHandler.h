@@ -134,7 +134,8 @@ class EventHandler
         void handleTimerEvent(TimerData& info, int fd, EventType type);
         // --- Handler Utility
         bool checkFileDescriptorOK(int fd, EventType type);
-        void addJob(CoRoutine& work, int fd);
+        // owner: The id of the object (in Store) that holds 'work'.
+        void addJob(CoRoutine& work, int owner);
 };
 
 }

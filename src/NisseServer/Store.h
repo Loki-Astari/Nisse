@@ -64,13 +64,14 @@ struct StreamData
 struct OwnedFD
 {
     CoRoutine*              linkedStreamCoRoutine;
+    int                     owner;          // The id of the stream that owns linkedStreamCoRoutine
     Event                   readEvent;
     Event                   writeEvent;
 };
 struct SharedFD
 {
-    std::deque<CoRoutine*>  readWaiting;
-    std::deque<CoRoutine*>  writeWaiting;
+    std::deque<WaitingStream>   readWaiting;
+    std::deque<WaitingStream>   writeWaiting;
     Event                   readEvent;
     Event                   writeEvent;
 };
