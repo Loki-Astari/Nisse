@@ -145,6 +145,8 @@ class ClientHTTP: public ClientHTTPBase
         std::string_view operator()(ThorsAnvil::ThorsSocket::SSocketInfo const& init)       {return init.host;}
         std::string_view operator()(ThorsAnvil::ThorsSocket::SSocketService const& init)    {return init.host;}
         std::string_view operator()(ThorsAnvil::ThorsSocket::ExecutableFile const& /*init*/){return "Ignore";}
+        std::string_view operator()(ThorsAnvil::ThorsSocket::StdIOInfo const& /*init*/)     {return "Ignore";}
+        std::string_view operator()(ThorsAnvil::ThorsSocket::MessageInfo const& /*init*/)   {return "Ignore";}
     };
     ThorsAnvil::ThorsSocket::SocketInit     init;
     ThorsAnvil::ThorsSocket::SocketStream   stream;
