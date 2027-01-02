@@ -233,9 +233,16 @@ bool Request::buildStream(std::istream& stream)
 
         // Valid transfer encoding. Chunked.
         // Set an input stream that decodes a Chunked input stream.
-        input.addBuffer(StreamBufInput(stream,
-                                       Encoding::Chunked,
-                                       [&](std::ios_base::iostate state){stream.setstate(state);if (stream){readHeaders(tail, stream);}}));
+        // Note: If the trailers are invalid we don't know where the next request starts.
+        //       So fail the stream to make sure nothing else is read from this connection.
+        auto complete = [&](std::ios_base::iostate state)
+        {
+            stream.setstate(state);
+            if (stream && !readHeaders(tail, stream)) {
+                stream.setstate(std::ios_base::failbit);
+            }
+        };
+        input.addBuffer(StreamBufInput(stream, Encoding::Chunked, std::move(complete)));
     }
 
     // Good input.

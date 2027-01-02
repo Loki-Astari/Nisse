@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <iterator>
 #include <sstream>
 #include <string_view>
 #include "StreamInput.h"
@@ -421,4 +422,21 @@ TEST(StreamInputTest, ChunkSizeMissing)
     char                data[5];
     EXPECT_EQ(0, buffer.sgetn(data, 5));
     EXPECT_TRUE(bad);
+}
+
+TEST(StreamInputTest, Read0xFF)
+{
+    // All byte values. Starting with 0xFF so that it is the first character in the buffer.
+    std::string         data;
+    for (int loop = 0; loop < 256; ++loop) {
+        data += static_cast<char>(255 - loop);
+    }
+
+    std::stringstream   lengthStream{data};
+    StreamInput         lengthInput(lengthStream, data.size());
+    EXPECT_EQ(data, std::string(std::istreambuf_iterator<char>{lengthInput}, std::istreambuf_iterator<char>{}));
+
+    std::stringstream   chunkStream{"100\r\n" + data + "\r\n0\r\n"};
+    StreamInput         chunkInput(chunkStream, Encoding::Chunked);
+    EXPECT_EQ(data, std::string(std::istreambuf_iterator<char>{chunkInput}, std::istreambuf_iterator<char>{}));
 }

@@ -501,3 +501,71 @@ TEST(RequestTest, TrailerLineTooLong)
     EXPECT_FALSE(next.isValidRequest());
     EXPECT_FALSE(stream.good());
 }
+
+std::string chunkedRequestWithTrailers(std::string const& trailers)
+{
+    return "POST /path HTTP/1.1\r\n"
+           "host: thorsanvil.dev:8080\r\n"
+           "transfer-encoding: chunked\r\n"
+           "\r\n"
+           "5\r\nhello\r\n"
+           "0\r\n" + trailers;
+}
+
+TEST(RequestTest, TrailerInvalidStopsNextRequest)
+{
+    std::string         tooMany;
+    for (int loop = 0; loop < 70; ++loop) {
+        tooMany += "x-" + std::to_string(loop) + ": " + std::string(1'000, 'a') + "\r\n";
+    }
+    for (std::string const& trailers: {std::string{"no colon here\r\n"}, std::string{"x-foo: no return\n"}, tooMany})
+    {
+        SCOPED_TRACE("Trailers: " + trailers.substr(0, 20));
+        std::stringstream   stream{chunkedRequestWithTrailers(trailers) + "GET /hidden HTTP/1.1\r\nhost: thorsanvil.dev\r\n\r\n"};
+        {
+            // The body is not read. So this is done by the destructor.
+            Request             request("http", stream);
+            EXPECT_TRUE(request.isValidRequest());
+        }
+        EXPECT_FALSE(stream.good());
+
+        Request             hidden("http", stream);
+        EXPECT_FALSE(hidden.isValidRequest());
+    }
+}
+
+TEST(RequestTest, TrailerValidAllowsNextRequest)
+{
+    std::stringstream   stream{chunkedRequestWithTrailers("x-foo: bar\r\n\r\n") + "GET /next HTTP/1.1\r\nhost: thorsanvil.dev\r\n\r\n"};
+    {
+        Request             request("http", stream);
+        std::string         body;
+        std::getline(request.body(), body);
+        EXPECT_EQ("hello", body);
+        ASSERT_EQ(1, request.trailers().getHeader(std::string{"x-foo"}).size());
+        EXPECT_EQ("bar", request.trailers().getHeader(std::string{"x-foo"})[0]);
+    }
+
+    Request             next("http", stream);
+    EXPECT_TRUE(next.isValidRequest());
+    EXPECT_EQ("/next", next.getUrl().pathname());
+}
+
+TEST(RequestTest, UnreadBodyWith0xFFIsDiscarded)
+{
+    // The body is discarded in blocks. Make sure every block starts with 0xFF.
+    std::string         body(10'000, '\xFF');
+    std::stringstream   stream{"POST /path HTTP/1.1\r\n"
+                               "host: thorsanvil.dev:8080\r\n"
+                               "content-length: " + std::to_string(body.size()) + "\r\n"
+                               "\r\n" + body +
+                               "GET /next HTTP/1.1\r\nhost: thorsanvil.dev\r\n\r\n"};
+    {
+        Request             request("http", stream);
+        EXPECT_TRUE(request.isValidRequest());
+    }
+
+    Request             next("http", stream);
+    EXPECT_TRUE(next.isValidRequest());
+    EXPECT_EQ("/next", next.getUrl().pathname());
+}

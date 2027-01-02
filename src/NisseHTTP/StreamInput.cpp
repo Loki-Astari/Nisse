@@ -158,7 +158,8 @@ StreamBufInput::int_type StreamBufInput::underflow()
     remaining -= got;
     processed += (egptr() - eback());
     setg(chunkBuffer.data(), chunkBuffer.data(), chunkBuffer.data() + got);
-    return chunkBuffer[0];
+    // Note: Without to_int_type() the character 0xFF is the same as eof().
+    return traits::to_int_type(chunkBuffer[0]);
 }
 
 NISSE_HEADER_ONLY_INCLUDE
