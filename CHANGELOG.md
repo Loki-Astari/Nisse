@@ -32,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - Logging macros updated to the RFC-5424 naming convention
 
 ### Fixed
+- A server that runs out of file descriptors starts accepting connections again when some are released
 - A coroutine that blocks several times in a row on a shared socket (`AsyncSharedSocket`) is now always resumed
 - Multiple requests already buffered on the same connection are all processed
 - Any part of the request body not read by the handler is discarded, so it does not corrupt the next request
