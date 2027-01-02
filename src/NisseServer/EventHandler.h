@@ -26,6 +26,7 @@
 #include "NisseUtil.h"
 #include "EventHandlerLibEvent.h"
 #include "ThorsSocket/Server.h"
+#include <atomic>
 #include <chrono>
 #include <functional>
 
@@ -60,10 +61,12 @@ class EventHandler
             virtual void handleRequest(int) override {parent.controlTimerAction();}
     };
 
-    static int& getNextTImerId()
+    // Used to identify objects in the Store that don't have a file descriptor.
+    // i.e. Timers and the worker jobs created by listen(StdIOInfo).
+    static std::atomic<int>& getNextId()
     {
-        static int nextTImerId = 1'000'000;
-        return nextTImerId;
+        static std::atomic<int> nextId = 1'000'000;
+        return nextId;
     }
 
     using AtomicBool = std::atomic<bool>;
@@ -84,6 +87,7 @@ class EventHandler
         void stopHard();
         void add(TASock::Server&& stream, ServerCreator&& creator, Pynt& pynt);
         void add(TASock::SocketStream&& stream, StreamCreator&& creator, Pynt& pynt);
+        int  getUniqueId()  {return getNextId()++;}
         int  addTimer(std::size_t microseconds, TimerAction& action);
         void addOwnedFD(int fd, int owner, EventType initialWait);
 

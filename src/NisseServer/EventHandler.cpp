@@ -113,7 +113,7 @@ void EventHandler::add(TASock::SocketStream&& stream, StreamCreator&& streamCrea
 NISSE_HEADER_ONLY_INCLUDE
 int EventHandler::addTimer(std::size_t microseconds, TimerAction& action)
 {
-    int result = getNextTImerId()++;
+    int result = getUniqueId();
     store.requestChange(StateUpdateCreateTimer{result,
                                                microseconds,
                                                &action,
