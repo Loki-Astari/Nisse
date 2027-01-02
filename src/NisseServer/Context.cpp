@@ -6,7 +6,7 @@ namespace TASock = ThorsAnvil::ThorsSocket;
 using namespace ThorsAnvil::Nisse::Server;
 
 NISSE_HEADER_ONLY_INCLUDE
-Context::Context(Server& server, Yield& yield, int owner)
+Context::Context(BaseServer& server, Yield& yield, int owner)
     : server{server}
     , yield{yield}
     , owner{owner}
@@ -79,13 +79,13 @@ void Context::unregisterOwnedSocket(TASock::Socket& socket)
 }
 
 NISSE_HEADER_ONLY_INCLUDE
-void Context::registerSharedSocket(Server& server, TASock::Socket& socket)
+void Context::registerSharedSocket(BaseServer& server, TASock::Socket& socket)
 {
     server.eventHandler.addSharedFD(socket.socketId());
 }
 
 NISSE_HEADER_ONLY_INCLUDE
-void Context::unregisterSharedSocket(Server& server, TASock::Socket& socket)
+void Context::unregisterSharedSocket(BaseServer& server, TASock::Socket& socket)
 {
     server.eventHandler.remSharedFD(socket.socketId());
 }
@@ -156,7 +156,7 @@ AsyncSocket::~AsyncSocket()
 }
 
 NISSE_HEADER_ONLY_INCLUDE
-AsyncSharedSocket::AsyncSharedSocket(TASock::Socket& socket, Server& server)
+AsyncSharedSocket::AsyncSharedSocket(TASock::Socket& socket, BaseServer& server)
     : socket{socket}
     , server{server}
 {

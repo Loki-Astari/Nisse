@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - Removed `HeaderResponse` and `HeaderPassThrough`: `Response::addHeaders()` replaced by `Response::addHeader(name, value)`
 
 ### Added
+- `IOServer::listen(StdIOInfo)`: each line of `std::cin` is handled as a separate concurrent request, with replies written to `std::cout`
 - `ClientHTTP`: HTTP client with persistent connections
   - `get()`, `put()` and `post()` serialize the request and de-serialize the response
   - `get_async()`, `put_async()` and `post_async()` pass the response to a callback
@@ -31,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - Logging macros updated to the RFC-5424 naming convention
 
 ### Fixed
+- A coroutine that blocks several times in a row on a shared socket (`AsyncSharedSocket`) is now always resumed
 - Multiple requests already buffered on the same connection are all processed
 - Any part of the request body not read by the handler is discarded, so it does not corrupt the next request
 - Fixed handling of the end of chunked streams

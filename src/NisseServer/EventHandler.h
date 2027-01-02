@@ -14,6 +14,7 @@
  * When the code yields one of three situations happens:
  *      * TaskYieldState::RestoreRead    We restore the read listener waiting for more data.
  *      * TaskYieldState::RestoreWrite   We restore the write listener waiting for space to write.
+ *      * TaskYieldState::WaitForOutput  We resume when the shared output (see listen(StdIOInfo)) is available.
  *      * TaskYieldState::Remove         We destroy the socket and all associated data.
  *
  * Note: This data is never destroyed immediately because the code may be executing on any thread.
@@ -28,7 +29,10 @@
 #include "ThorsSocket/Server.h"
 #include <atomic>
 #include <chrono>
+#include <deque>
 #include <functional>
+#include <memory>
+#include <mutex>
 
 /*
  * C-Callback registered with LibEvent
@@ -79,6 +83,12 @@ class EventHandler
     InternalTimerAction     internalTimerAction;
     int                     internalTimerId;
 
+    // Only used when listening to StdIO.
+    // The jobs that are suspended until they own the shared output.
+    std::shared_ptr<TASock::SharedOutput>   sharedOutput;
+    std::mutex                              outputMutex;
+    std::deque<WaitingStream>               outputWaiting;
+
     public:
         EventHandler(JobQueue& jobQueue, Store& store);
 
@@ -87,6 +97,11 @@ class EventHandler
         void stopHard();
         void add(TASock::Server&& stream, ServerCreator&& creator, Pynt& pynt);
         void add(TASock::SocketStream&& stream, StreamCreator&& creator, Pynt& pynt);
+        // Add a stream that runs immediately rather than waiting for a read event.
+        // It is counted as active from this point. So the co-routine must call Store::decActive() when it starts.
+        void addActive(int id, TASock::SocketStream&& stream, StreamCreator&& creator, Pynt& pynt);
+        // Must be called before any stream uses the output.
+        void setSharedOutput(std::shared_ptr<TASock::SharedOutput> output);
         int  getUniqueId()  {return getNextId()++;}
         int  addTimer(std::size_t microseconds, TimerAction& action);
         void addOwnedFD(int fd, int owner, EventType initialWait);
@@ -136,6 +151,7 @@ class EventHandler
         bool checkFileDescriptorOK(int fd, EventType type);
         // owner: The id of the object (in Store) that holds 'work'.
         void addJob(CoRoutine& work, int owner);
+        void resumeNextOutput();
 };
 
 }

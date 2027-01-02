@@ -14,14 +14,14 @@ namespace TASock = ThorsAnvil::ThorsSocket;
 namespace ThorsAnvil::Nisse::Server
 {
 
-class Server;
+class BaseServer;
 class ContextThreadNotify;
 class ContextThreadNotifyYield;
 class ContextThreadNotifyInterface;
 
 class Context
 {
-    Server&         server;
+    BaseServer&     server;
     Yield&          yield;
     int             owner;
 
@@ -29,14 +29,14 @@ class Context
     friend class ContextThreadNotifyYield;
     ContextThreadNotifyInterface*  notify;
     public:
-        Context(Server& server, Yield& yield, int owner);
+        Context(BaseServer& server, Yield& yield, int owner);
         void registerOwnedSocketStream(TASock::SocketStream& stream, EventType initialWait);
         void unregisterOwnedSocketStream(TASock::SocketStream& stream);
         void registerOwnedSocket(TASock::Socket& socket, EventType initialWait);
         void unregisterOwnedSocket(TASock::Socket& socket);
         bool isFeatureEnabled(Feature feature) const;
-        static void registerSharedSocket(Server& server, TASock::Socket& socket);
-        static void unregisterSharedSocket(Server& server, TASock::Socket& socket);
+        static void registerSharedSocket(BaseServer& server, TASock::Socket& socket);
+        static void unregisterSharedSocket(BaseServer& server, TASock::Socket& socket);
 
         Yield&      getYield()  {return yield;}
     private:
@@ -66,9 +66,9 @@ class AsyncSocket
 class AsyncSharedSocket
 {
     TASock::Socket&         socket;
-    Server&                 server;
+    BaseServer&             server;
     public:
-        AsyncSharedSocket(TASock::Socket& socket, Server& server);
+        AsyncSharedSocket(TASock::Socket& socket, BaseServer& server);
         ~AsyncSharedSocket();
 };
 

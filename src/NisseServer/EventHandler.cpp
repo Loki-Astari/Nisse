@@ -112,6 +112,21 @@ void EventHandler::add(TASock::SocketStream&& stream, StreamCreator&& streamCrea
 }
 
 NISSE_HEADER_ONLY_INCLUDE
+void EventHandler::addActive(int id, TASock::SocketStream&& stream, StreamCreator&& streamCreator, Pynt& pynt)
+{
+    // Unlike add() this does not check 'stopping': this is work that has already been accepted.
+    store.incActive();
+    store.requestChange(StateUpdateCreateStream{id,
+                                                std::move(stream),
+                                                std::move(streamCreator),
+                                                Event{eventBase, id, EventType::Read, *this},
+                                                Event{eventBase, id, EventType::Write, *this},
+                                                pynt,
+                                                true
+                                               });
+}
+
+NISSE_HEADER_ONLY_INCLUDE
 int EventHandler::addTimer(std::size_t microseconds, TimerAction& action)
 {
     int result = getUniqueId();
@@ -280,7 +295,7 @@ void EventHandler::addJob(CoRoutine& work, int owner)
      * This calls the passed CoRoutine and then updates the state of the object.
      * Note: The update is done via requestChange() as it can be called by any thread.
      */
-    jobQueue.addJob([&work, owner, &store = this->store]()
+    jobQueue.addJob([&work, owner, &store = this->store, this]()
     {
         TaskYieldAction task = {TaskYieldState::Remove, owner};
         try
@@ -331,8 +346,48 @@ void EventHandler::addJob(CoRoutine& work, int owner)
                 //       See Server::createStreamJob() (The CoRoutine)
                 store.requestChange(StateUpdateRestoreWrite{task.fd, owner});
                 break;
+            case TaskYieldState::WaitForOutput:
+                // The job has yielded because another job is part way through writing a line.
+                // Like RestoreWrite we are in the middle of a job so do not decrement the count.
+                // This is called after 'work' has yielded.
+                // So it is safe for another thread to resume it as soon as it is in the queue.
+                {
+                    std::unique_lock    lock(outputMutex);
+                    outputWaiting.push_back({&work, owner});
+                }
+                // The output may have been released before we were added to the queue.
+                resumeNextOutput();
+                break;
         }
     });
+}
+
+NISSE_HEADER_ONLY_INCLUDE
+void EventHandler::setSharedOutput(std::shared_ptr<TASock::SharedOutput> output)
+{
+    sharedOutput = std::move(output);
+    sharedOutput->setReleaseNotify([this](){resumeNextOutput();});
+}
+
+/*
+ * Called by the thread that releases the output.
+ * Note: The mutex only protects the queue. It is never held while a job is running.
+ */
+NISSE_HEADER_ONLY_INCLUDE
+void EventHandler::resumeNextOutput()
+{
+    WaitingStream   next;
+    {
+        std::unique_lock    lock(outputMutex);
+        // Acquire the output on behalf of the job, so it owns the output when it is resumed.
+        // If this fails the current owner will call this function when it releases the output.
+        if (outputWaiting.empty() || !sharedOutput->tryAcquire(outputWaiting.front().owner)) {
+            return;
+        }
+        next = outputWaiting.front();
+        outputWaiting.pop_front();
+    }
+    addJob(*next.coRoutine, next.owner);
 }
 
 /*

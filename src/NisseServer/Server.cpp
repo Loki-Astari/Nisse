@@ -6,27 +6,116 @@ namespace TASock   = ThorsAnvil::ThorsSocket;
 
 using namespace ThorsAnvil::Nisse::Server;
 
+/*
+ * Common functionality for the jobs created by listen(StdIOInfo).
+ * The lifetime of this object is the lifetime of the job.
+ */
+class BaseServer::StdIOJob
+{
+    static constexpr int    maxRetry = 100;
+
+    BaseServer&             server;
+    StreamData&             info;
+    Yield&                  yield;
+    int                     id;
+    Context                 context;
+
+    public:
+        StdIOJob(IOServer& server, StreamData& info, Yield& yield, int id)
+            : server{server}
+            , info{info}
+            , yield{yield}
+            , id{id}
+            , context{server, yield, id}
+        {
+            info.stream.getSocket().setWriteYield([this]()
+            {
+                // Either the output is full or another job is part way through writing a line.
+                TASock::SharedOutput&   output = *this->server.sharedOutput;
+                bool                    full   = output.isOwner(this->id);
+
+                // Normally a line is written by a single call to write(), so the output is about to be released.
+                // So briefly retry, as yielding is relatively slow.
+                for (int loop = 0; !full && loop < maxRetry; ++loop)
+                {
+                    if (output.tryAcquire(this->id)) {
+                        return true;
+                    }
+                    std::this_thread::yield();
+                }
+                if (full) {
+                    pause({TaskYieldState::RestoreWrite, output.getFD()});
+                }
+                else {
+                    pause({TaskYieldState::WaitForOutput, this->id});
+                }
+                this->server.store.decActive();     // See createStreamJob()
+                return true;
+            });
+        }
+        ~StdIOJob()
+        {
+            // The yield functions use this object, so the stream can't be used after this point.
+            // This also releases the output, if the job failed while writing a line.
+            TASock::Socket& socket = info.stream.getSocket();
+            if (socket.isConnected()) {
+                socket.close();
+            }
+        }
+        StdIOJob(StdIOJob const&)               = delete;
+        StdIOJob& operator=(StdIOJob const&)    = delete;
+
+        Context& getContext()   {return context;}
+
+        void pause(TaskYieldAction action)
+        {
+            // See createStreamJob() for why the exception mask is changed.
+            std::ios_base::iostate e = info.stream.exceptions();
+            info.stream.exceptions(std::ios::badbit);
+            {
+                ContextThreadNotifyYield    contextYield(context);
+                yield(action);
+            }
+            if (info.finished) {
+                throw Terminated{};
+            }
+            info.stream.exceptions(e);
+        }
+};
+
 NISSE_HEADER_ONLY_INCLUDE
-Server::Server(std::size_t workerCount)
+BaseServer::BaseServer(std::size_t workerCount)
     : jobQueue{workerCount}
     , store{}
     , eventHandler{jobQueue, store}
 {}
 
 NISSE_HEADER_ONLY_INCLUDE
-void Server::run(std::function<void()>&& notice)
+BaseServer::~BaseServer()
+{
+    // The worker threads use store and eventHandler.
+    // So make sure they have finished before these are destroyed.
+    jobQueue.stop();
+    if (sharedOutput) {
+        // The user may keep the output alive longer than this object.
+        sharedOutput->setReleaseNotify({});
+    }
+}
+
+NISSE_HEADER_ONLY_INCLUDE
+void BaseServer::run(std::function<void()>&& notice)
 {
     eventHandler.run(std::move(notice));
 }
 
 NISSE_HEADER_ONLY_INCLUDE
-void Server::stopSoft()
+void BaseServer::stopSoft()
 {
     eventHandler.stopSoft();
 }
 
 NISSE_HEADER_ONLY_INCLUDE
-void Server::stopHard()
+void BaseServer::stopHard()
 {
     eventHandler.stopHard();
 }
@@ -185,4 +274,106 @@ void Server::listen(TASock::ServerInit&& listenerInit, Pynt& pynt)
     TASock::Server  server{std::move(listenerInit), TASock::Blocking::No};
 
     eventHandler.add(std::move(server), [&](ServerData& info){return createAcceptJob(info);}, pynt);
+}
+
+NISSE_HEADER_ONLY_INCLUDE
+CoRoutine IOServer::createLineReaderJob(StreamData& info, int id)
+{
+    return CoRoutine
+    {
+        [&info, id, this](Yield& yield)
+        {
+            // The first call simply creates the co-routine. See createStreamJob()
+            yield({TaskYieldState::WaitForMore, id});
+            if (info.finished) {
+                return;
+            }
+            // Balances the increment in EventHandler::addActive()
+            store.decActive();
+
+            try
+            {
+                StdIOJob    job{*this, info, yield, id};
+                info.stream.getSocket().setReadYield([&job, id]()
+                {
+                    // Use WaitForMore (not RestoreRead) as waiting for the next request does not count as active.
+                    // Otherwise stopSoft() would wait for the next line of input.
+                    job.pause({TaskYieldState::WaitForMore, id});
+                    return true;
+                });
+
+                std::string line;
+                while (std::getline(info.stream, line))
+                {
+                    line += '\n';
+                    int             id = eventHandler.getUniqueId();
+                    TASock::Socket  socket{TASock::MessageInfo{std::move(line), sharedOutput, id}, TASock::Blocking::No};
+
+                    eventHandler.addActive(id, TASock::SocketStream{std::move(socket)}, [this, id](StreamData& info){return createMessageJob(info, id);}, *info.pynt);
+                    line.clear();
+                }
+                stopSoft();
+            }
+            catch (Terminated const&)
+            {
+                return;
+            }
+            yield({TaskYieldState::Remove, id});
+        }
+    };
+}
+
+NISSE_HEADER_ONLY_INCLUDE
+CoRoutine IOServer::createMessageJob(StreamData& info, int id)
+{
+    return CoRoutine
+    {
+        [&info, id, this](Yield& yield)
+        {
+            // The first call simply creates the co-routine. See createStreamJob()
+            yield({TaskYieldState::WaitForMore, id});
+            if (info.finished) {
+                return;
+            }
+            // Balances the increment in EventHandler::addActive()
+            store.decActive();
+
+            try
+            {
+                StdIOJob    job{*this, info, yield, id};
+                // There is only one request in the stream so PyntResult::More has no meaning.
+                info.pynt->handleRequest(info.stream, job.getContext());
+                if (!info.stream.bad())
+                {
+                    // flush() does nothing if the handler has read up to the EOF.
+                    info.stream.clear();
+                    info.stream.flush();
+                }
+            }
+            catch (Terminated const&)
+            {
+                return;
+            }
+            yield({TaskYieldState::Remove, id});
+        }
+    };
+}
+
+NISSE_HEADER_ONLY_INCLUDE
+void IOServer::listen(TASock::StdIOInfo const& stdIO, Pynt& pynt)
+{
+    if (sharedOutput) {
+        ThorsLogAndThrowDebug(std::runtime_error, "ThorsAnvil::Nisse::Server::IOServer", "listen", "Already listening to StdIO");
+    }
+    TASock::Socket  socket{stdIO, TASock::Blocking::No};
+    if (stdIO.in == stdIO.output->getFD()) {
+        ThorsLogAndThrowDebug(std::runtime_error, "ThorsAnvil::Nisse::Server::IOServer", "listen", "Input and output must be different file descriptors");
+    }
+
+    sharedOutput = stdIO.output;
+    eventHandler.setSharedOutput(sharedOutput);
+
+    int id = stdIO.in;
+    eventHandler.addSharedFD(sharedOutput->getFD());
+    eventHandler.addActive(id, TASock::SocketStream{std::move(socket)}, [this, id](StreamData& info){return createLineReaderJob(info, id);}, pynt);
 }
