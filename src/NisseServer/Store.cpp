@@ -107,12 +107,18 @@ void Store::operator()(StateUpdateCreateStream& update)
                                                        std::move(update.readEvent),
                                                        std::move(update.writeEvent),
                                                        &update.pynt,
-                                                       false            // Not finished
+                                                       false,           // Not finished
+                                                       !update.startNow // Only sockets have a peer to check.
                                                       });
 
     StreamData& data = std::get<StreamData>(iter->second);
     data.coRoutine = update.coRoutineCreator(data);
-    data.readEvent.add();
+    if (update.startNow) {
+        data.readEvent.activate();
+    }
+    else {
+        data.readEvent.add();
+    }
     ThorsLogTrack("ThorsAnvil::Nisse::Server::Store", "operator()(StateUpdateCreateStream&)", "DONE");
 }
 

@@ -60,6 +60,7 @@ struct StreamData
     Event                   writeEvent;
     Pynt*                   pynt;
     bool                    finished;
+    bool                    checkPeer;      // Check if the other end has closed the socket before resuming.
 };
 struct OwnedFD
 {
@@ -108,6 +109,7 @@ struct StateUpdateCreateStream
     Event                   readEvent;
     Event                   writeEvent;
     Pynt&                   pynt;
+    bool                    startNow;       // Run immediately rather than waiting for a read event.
 };
 
 struct StateUpdateCreateOwnedFD

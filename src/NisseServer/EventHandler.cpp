@@ -106,7 +106,8 @@ void EventHandler::add(TASock::SocketStream&& stream, StreamCreator&& streamCrea
                                                 std::move(streamCreator),
                                                 Event{eventBase, fd, EventType::Read, *this},
                                                 Event{eventBase, fd, EventType::Write, *this},
-                                                pynt
+                                                pynt,
+                                                false
                                                });
 }
 
@@ -211,7 +212,7 @@ NISSE_HEADER_ONLY_INCLUDE
 void EventHandler::handleStreamEvent(StreamData& info, int fd, EventType type)
 {
     ThorsLogTrace("ThorsAnvil::Nisse::Server::EventHandler", "handleStreamEvent", "Streaming data");
-    if (checkFileDescriptorOK(fd, type)) {
+    if (!info.checkPeer || checkFileDescriptorOK(fd, type)) {
         addJob(info.coRoutine, fd);
     }
 }
