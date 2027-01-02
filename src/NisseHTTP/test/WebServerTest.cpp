@@ -55,3 +55,15 @@ TEST(MugServerTest, RequestLineTooLongGetsResponse)
     std::string         start = "GET /";
     EXPECT_EQ("HTTP/1.1 400 Bad Request\r", getStatusLine(start + std::string(8192 - start.size(), 'a')));
 }
+
+TEST(MugServerTest, HeaderLineTooLongGetsResponse)
+{
+#ifdef  __WINNT__
+    GTEST_SKIP();
+#endif
+
+    WebServerRunner     server;
+    // Exactly what the server will read before giving up (see RequestLineTooLongGetsResponse).
+    std::string         start = "GET /files/page1 HTTP/1.1\r\nx-long: ";
+    EXPECT_EQ("HTTP/1.1 400 Bad Request\r", getStatusLine(start + std::string(4096 * 3 - start.size(), 'a')));
+}

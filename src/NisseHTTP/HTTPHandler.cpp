@@ -1,7 +1,6 @@
 #include "HTTPHandler.h"
 #include "Request.h"
 #include "Response.h"
-#include <regex>
 #include <algorithm>
 #include <utility>
 #include <memory>
@@ -46,16 +45,21 @@ void HTTPHandler::addQueryParam(RequestVariables& var, std::string_view query)
     // Remove the first ? or &
     query.remove_prefix(1);
 
-    std::smatch     queryParamMatch;
-    std::regex      queryParamExpr{"([^=]*)=([^&]*)&"};
-    std::string     queryStr(query);
-    queryStr += "&";
-
-    while (std::regex_search(queryStr, queryParamMatch, queryParamExpr))
+    while (!query.empty())
     {
-        ThorsLogTrack("ThorsAnvil::Nisse::HTTP::HTTPHandler", "addQueryParam", queryParamMatch[1].str(), " => ", queryParamMatch[2].str());
-        var.insert_or_assign(queryParamMatch[1].str(), queryParamMatch[2].str());
-        queryStr = queryParamMatch.suffix().str();
+        std::string_view    param = query.substr(0, query.find('&'));
+        query.remove_prefix(std::min(query.size(), param.size() + 1));
+        if (param.empty()) {
+            continue;
+        }
+
+        // A parameter without an '=' has an empty value.
+        auto                findEqual = std::min(param.size(), param.find('='));
+        std::string_view    name      = param.substr(0, findEqual);
+        std::string_view    value     = param.substr(std::min(param.size(), findEqual + 1));
+
+        ThorsLogTrack("ThorsAnvil::Nisse::HTTP::HTTPHandler", "addQueryParam", name, " => ", value);
+        var.insert_or_assign(std::string{name}, std::string{value});
     }
 }
 

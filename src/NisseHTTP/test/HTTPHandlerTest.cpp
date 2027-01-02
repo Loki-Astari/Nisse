@@ -2,6 +2,7 @@
 #include "HTTPHandler.h"
 #include "Request.h"
 #include "Response.h"
+#include <chrono>
 
 using namespace ThorsAnvil::Nisse::HTTP;
 
@@ -280,4 +281,58 @@ TEST(HTTPHandlerTest, HeaderWithNoValue)
     httpHandler.processRequest(request, response);
 
     EXPECT_EQ(1, count);
+}
+
+// The variables created by a request with this query.
+// Note: Includes the "host" header.
+ThorsAnvil::Nisse::HTTP::RequestVariables getQueryVariables(std::string const& query)
+{
+    HTTPHandler         httpHandler;
+    httpHandler.addPath(Method::GET, "/path", [](Request const&, Response&){return true;});
+
+    std::stringstream   input{"GET /path" + query + " HTTP/1.1\r\n"
+                              "host: google.com\r\n"
+                              "\r\n"};
+    std::stringstream   output;
+    Request     request("http", input);
+    Response    response(output, Version::HTTP1_1);
+    httpHandler.processRequest(request, response);
+    EXPECT_TRUE(request.isValidRequest());
+    return request.variables();
+}
+
+TEST(HTTPHandlerTest, QueryMultipleParameters)
+{
+    auto    var = getQueryVariables("?a=1&b=2&c=3");
+    EXPECT_EQ("1", var["a"]);
+    EXPECT_EQ("2", var["b"]);
+    EXPECT_EQ("3", var["c"]);
+}
+
+TEST(HTTPHandlerTest, QueryValueContainsEquals)
+{
+    auto    var = getQueryVariables("?a=1=2&b=");
+    EXPECT_EQ("1=2", var["a"]);
+    EXPECT_TRUE(var.exists("b"));
+    EXPECT_EQ("", var["b"]);
+}
+
+TEST(HTTPHandlerTest, QueryParameterWithoutEquals)
+{
+    auto    var = getQueryVariables("?flag&a=1&&b=2&last");
+    EXPECT_TRUE(var.exists("flag"));
+    EXPECT_EQ("", var["flag"]);
+    EXPECT_EQ("1", var["a"]);
+    EXPECT_EQ("2", var["b"]);
+    EXPECT_TRUE(var.exists("last"));
+}
+
+TEST(HTTPHandlerTest, QueryLongIsFast)
+{
+    // This used to take seconds as the time was proportional to the square of the length.
+    auto        start = std::chrono::steady_clock::now();
+    std::string name(8'000, 'a');
+    auto        var = getQueryVariables("?" + name);
+    EXPECT_TRUE(var.exists(name));
+    EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds(1));
 }

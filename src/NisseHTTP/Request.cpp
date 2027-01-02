@@ -33,7 +33,16 @@ void Request::init(std::string_view proto, std::istream& stream)
     std::string_view path = readFirstLine(stream);
     if (path.size() != 0)
     {
-        readHeaders(head, stream)   &&
+        if (!readHeaders(head, stream))
+        {
+            // If a header was too long then clear the error so that the error response can be sent.
+            // Note: This must not be done for trailers (see buildStream()).
+            //       The connection may be kept open, and the rest of the line would be read as the next request.
+            if (stream.fail() && !stream.eof()) {
+                stream.clear();
+            }
+            return;
+        }
         buildURL(proto, path)       &&
         buildStream(stream);
     }
@@ -44,9 +53,11 @@ std::string_view Request::readFirstLine(std::istream& stream)
 {
     // Read the first line
     // Limit the size, so a client can not use up all our memory.
+    // Note: If the stream has already failed (i.e. bad trailers on the previous request) then leave it that way.
     std::array<char, maxHeaderSize> lineBuffer;
+    bool                            streamOK = stream.good();
     stream.getline(lineBuffer.data(), maxHeaderSize);
-    if (stream.fail() && !stream.eof())
+    if (streamOK && stream.fail() && !stream.eof())
     {
         ThorsLogError("ThorsAnvil::Nisse::HTTP::Request", "readFirstLine", ": Request line too long");
         stream.clear();     // So that the error response can be sent.
@@ -115,6 +126,8 @@ bool Request::readHeaders(HeaderRequest& dst, std::istream& stream)
         headerSize += stream.gcount();
         if (headerSize > maxTotalHeaderSize) {
             ThorsLogTrack("ThorsAnvil::Nisse::HTTP::Request", "readHeaders", ": exceeds header limit size");
+            failResponse.insert_or_assign("error", "Invalid HTTP Header");
+            failResponse.insert_or_assign("reason", "Headers too long");
             return false;
         }
         std::string_view line{lineBuffer.data(), lineBuffer.data() + stream.gcount() - 1};
@@ -130,6 +143,12 @@ bool Request::readHeaders(HeaderRequest& dst, std::istream& stream)
             return false;
         }
         dst.add({&line[0], &line[0] + split}, {&line[0] + split + 1, &line[0] + line.size() - 1});
+    }
+    if (stream.fail() && !stream.eof())
+    {
+        ThorsLogError("ThorsAnvil::Nisse::HTTP::Request", "readHeaders", ": Header line too long");
+        failResponse.insert_or_assign("error", "Invalid HTTP Header");
+        failResponse.insert_or_assign("reason", "Header line too long");
     }
     return stream.good();
 }

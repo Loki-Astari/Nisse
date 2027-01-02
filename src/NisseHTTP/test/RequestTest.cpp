@@ -448,3 +448,56 @@ TEST(RequestTest, RequestLineNeverEnds)
     // We should have stopped reading when we reached the limit.
     EXPECT_EQ(8191, stream.tellg());
 }
+
+TEST(RequestTest, HeaderLineTooLong)
+{
+    std::stringstream   stream{"GET /path HTTP/1.1\r\n"
+                               "host: thorsanvil.dev:8080\r\n"
+                               "x-long: " + std::string(20'000, 'a') + "\r\n"
+                               "\r\n"};
+    Request             request("http", stream);
+
+    EXPECT_FALSE(request.isValidRequest());
+    EXPECT_EQ("Header line too long", request.failHeader().at("reason"));
+    // The stream must be usable, so we can send the error to the client.
+    EXPECT_TRUE(stream.good());
+}
+
+TEST(RequestTest, HeadersTooLong)
+{
+    std::string         message = "GET /path HTTP/1.1\r\nhost: thorsanvil.dev:8080\r\n";
+    for (int loop = 0; loop < 70; ++loop) {
+        message += "x-" + std::to_string(loop) + ": " + std::string(1'000, 'a') + "\r\n";
+    }
+    std::stringstream   stream{message + "\r\n"};
+    Request             request("http", stream);
+
+    EXPECT_FALSE(request.isValidRequest());
+    EXPECT_EQ("Headers too long", request.failHeader().at("reason"));
+    EXPECT_TRUE(stream.good());
+}
+
+TEST(RequestTest, TrailerLineTooLong)
+{
+    std::stringstream   stream{"POST /path HTTP/1.1\r\n"
+                               "host: thorsanvil.dev:8080\r\n"
+                               "transfer-encoding: chunked\r\n"
+                               "\r\n"
+                               "5\r\nhello\r\n"
+                               "0\r\n"
+                               "x-long: " + std::string(20'000, 'a') + "\r\n"
+                               "\r\n"};
+    Request             request("http", stream);
+    EXPECT_TRUE(request.isValidRequest());
+
+    std::string         body;
+    std::getline(request.body(), body);
+    EXPECT_EQ("hello", body);
+    // The stream must not be usable. Otherwise the rest of the trailer is read as the next request.
+    EXPECT_FALSE(stream.good());
+
+    // Trying to read another request must not make it usable.
+    Request             next("http", stream);
+    EXPECT_FALSE(next.isValidRequest());
+    EXPECT_FALSE(stream.good());
+}

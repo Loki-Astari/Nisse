@@ -34,6 +34,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 - The length of the HTTP request line is limited to 8K (the same as a header line)
 - The response to an invalid request line includes the HTTP version
+- A request with headers that are too long gets a 400 response (previously the connection was closed without one)
+- A long query string no longer takes seconds to parse
+- Query parameters without an `=` have an empty value (previously they were ignored or became part of the next name)
 - A server that runs out of file descriptors starts accepting connections again when some are released
 - A coroutine that blocks several times in a row on a shared socket (`AsyncSharedSocket`) is now always resumed
 - Multiple requests already buffered on the same connection are all processed
