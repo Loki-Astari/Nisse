@@ -356,3 +356,69 @@ TEST(StreamInputTest, PreloadStreamIntoBuffer)
     EXPECT_EQ("1234567890", bufferView);
 }
 
+namespace
+{
+struct ChunkResult
+{
+    std::string     data;
+    bool            bad;
+};
+
+// Read the first 5 bytes of a chunked stream, where the first chunk has the specified size.
+ChunkResult readChunkWithSize(std::string const& size)
+{
+    std::stringstream   ss{size + "\r\nabcde\r\n0\r\n\r\n"};
+    ChunkResult         result{"", false};
+    StreamBufInput      buffer{ss, Encoding::Chunked, [&result](std::ios_base::iostate state){result.bad = result.bad || (state & std::ios_base::badbit);}};
+
+    char                data[5];
+    std::streamsize     count = buffer.sgetn(data, 5);
+    if (count > 0) {
+        result.data.assign(data, count);
+    }
+    return result;
+}
+}
+
+TEST(StreamInputTest, ChunkSizeValid)
+{
+    // The last one is the largest size supported. All the available data is read.
+    for (std::string const size: {"5", "0005", "FFFFFFFF", "ffffffff", "100000005", "FFFFFFFFFFFFFFF"})
+    {
+        SCOPED_TRACE("Size: >" + size + "<");
+        ChunkResult     result = readChunkWithSize(size);
+        EXPECT_EQ("abcde", result.data);
+        EXPECT_FALSE(result.bad);
+    }
+}
+
+TEST(StreamInputTest, ChunkSizeTooLarge)
+{
+    // These don't fit in a std::streamsize. They must not become negative or wrap around to a small value.
+    for (std::string const size: {"8000000000000000", "FFFFFFFFFFFFFFFF", "10000000000000005", "100000000000000000000000000000005"})
+    {
+        SCOPED_TRACE("Size: >" + size + "<");
+        ChunkResult     result = readChunkWithSize(size);
+        EXPECT_EQ("", result.data);
+        EXPECT_TRUE(result.bad);
+    }
+}
+
+TEST(StreamInputTest, ChunkSizeEmpty)
+{
+    ChunkResult     result = readChunkWithSize("");
+    EXPECT_EQ("", result.data);
+    EXPECT_TRUE(result.bad);
+}
+
+TEST(StreamInputTest, ChunkSizeMissing)
+{
+    // The stream ends before there is a chunk size.
+    std::stringstream   ss;
+    bool                bad = false;
+    StreamBufInput      buffer{ss, Encoding::Chunked, [&bad](std::ios_base::iostate state){bad = bad || (state & std::ios_base::badbit);}};
+
+    char                data[5];
+    EXPECT_EQ(0, buffer.sgetn(data, 5));
+    EXPECT_TRUE(bad);
+}

@@ -117,6 +117,8 @@ std::string_view StreamBufInput::preloadStreamIntoBuffer(bool forceNextChunk)
     // Will the next chunk fit into the remaining space in the buffer.
     if (remaining > avail) {
         std::streamsize needed = remaining - avail;
+        // TODO: Maybe limit the re-sizing of the buffer beyond a limit.
+        //       Use HTTP:413 if we need to re-size beyond a size that is inconvenient.
         chunkBuffer.resize(chunkBuffer.size() + needed);
     }
     // Buffer now large enough to hold the next chunk.
@@ -311,7 +313,8 @@ void StreamBufInput::getNextChunk()
     }
 
     int next;
-    std::int32_t chunkSize = 0;
+    std::uint64_t chunkSize = 0;
+    int sizeCount = 0;
     while ((next = buffer->sbumpc()) != traits::eof())
     {
         if (next == '\r')
@@ -341,6 +344,14 @@ void StreamBufInput::getNextChunk()
         }
         // Complete
         chunkSize = (chunkSize * 16) + next;
+        if (++sizeCount == 16) {
+            break;
+        }
+    }
+    if (sizeCount == 0 || sizeCount >= 16) {
+        complete(std::ios::badbit);
+        chunked = false;
+        return;
     }
     if (chunkSize == 0)
     {
